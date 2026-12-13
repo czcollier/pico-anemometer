@@ -23,7 +23,7 @@ DIAL_STEPPER_ZIP_PATH = os.path.join(ROOT, "dial-stepper.zip")
 
 BOARD_X0 = 100.0
 BOARD_Y0 = 100.0
-BOARD_W = 80.0
+BOARD_W = 70.0
 BOARD_H = 62.0
 PICO_CX = 136.0
 PICO_CY = 131.0
@@ -714,7 +714,7 @@ class SchBuilder:
     (date "2026-12-13")
     (rev "2.1")
     (comment 1 "Raspberry Pi Pico 2 W Anemometer Project")
-    (comment 2 "Through-Hole (THT) — 80x62mm Full-Access Layout + RF Keepout")
+    (comment 2 "Through-Hole (THT) — 70x62mm Full-Access Layout + RF Keepout")
   )
   (lib_symbols
 {libs}
@@ -1268,7 +1268,7 @@ def build_dial_coil_schematic() -> str:
 
     sch.add_text(
         "MOVING-COIL DIAL v2.1 NOTES:\n"
-        "- Full-access 80x62mm layout (same footprint as Sensor & Stepper Dial).\n"
+        "- Full-access 70x62mm layout (same footprint as Sensor & Stepper Dial).\n"
         "- Moving-coil driver: GP12 -> R1 (1k) -> Q1 (PN2222A, E-B-C) -> J1 (D+/D-), D2 flyback.\n"
         "- Coarse trim: R2 (100R/0R) + RV1 (50k 3296W failsafe rheostat: CW = more deflection;\n"
         "  covers 50uA-30mA vintage meters before software PWM calibration).\n"
@@ -1336,12 +1336,12 @@ def build_dial_stepper_schematic() -> str:
         ly_d = 132.08
         sch.add_symbol(
             "Device:D", f"D{6 + idx}", "BAT85",
-            "Diode_THT:D_DO-35_SOD27_P10.16mm_Horizontal",
+            "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
             cx, uy_d, 270, pins=["1", "2"], ref_offset=(-3.81, 0), val_offset=(3.81, 0)
         )
         sch.add_symbol(
             "Device:D", f"D{2 + idx}", "BAT85",
-            "Diode_THT:D_DO-35_SOD27_P10.16mm_Horizontal",
+            "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal",
             cx, ly_d, 270, pins=["1", "2"], ref_offset=(-3.81, 0), val_offset=(3.81, 0)
         )
         sch.add_wire(cx, uy_d - 3.81, cx, uy_d - 6.35)
@@ -1356,7 +1356,7 @@ def build_dial_stepper_schematic() -> str:
 
     sch.add_text(
         "STEPPER DIAL v2.1 NOTES:\n"
-        "- Full-access 80x62mm layout (same footprint as Sensor & Moving-Coil Dial).\n"
+        "- Full-access 70x62mm layout (same footprint as Sensor & Moving-Coil Dial).\n"
         "- Stepper dial (J3): GP21..18 protected by 8x BAT85 Schottky clamps (D2-D9).\n"
         "- LED1 is APA106-F5 (1:DIN,2:VDD,3:GND,4:DOUT) fed via D10 (1N4148) drop (~4.15V).\n"
         "- D1 (1N5817) + C2 (100uF) isolate/decouple ext 5V (J2); J4 (GP14) = optional setup btn.",
@@ -2133,50 +2133,49 @@ def build_net_table(base_nets: list, pico_nets_override: dict, extra_unconnected
 def add_common_right_wing_pcb(pcb: PcbBuilder, pp, c_bulk_ref: str, d_led_ref: str,
                               r_led_ref: str, c_led_ref: str):
     """Place and route the common Right-Wing Power (J2, D1, C_BULK) and APA106-F5 LED block."""
-    # J2 (EXT_5V_PWR) at (175.5, 117.0), wire opening facing East
+    # J2 (EXT_5V_PWR) at (165.5, 115.0), wire opening facing East
     pcb.add_screw_terminal_2p(
-        "J2", "EXT_5V_PWR", 175.5, 117.0, "/+5V_EXT", "GND", "+5V", "GND",
+        "J2", "EXT_5V_PWR", 165.5, 115.0, "/+5V_EXT", "GND", "+5V", "GND",
         angle=270, wire_edge="right"
     )
-    # D1 (1N5817 DO-41, drill=1.1, pad=2.0): Pad 1(K)=/VSYS left (151.42), Pad 2(A)=/+5V_EXT right (161.58)
+    # D1 (1N5817 DO-41, drill=1.1, pad=2.0): Pad 1(K)=/VSYS left (148.42), Pad 2(A)=/+5V_EXT right (158.58)
     pcb.add_axial(
         "Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal", "D1", "1N5817",
-        156.5, 106.5, "/VSYS", "/+5V_EXT", pitch=10.16, polarized=True, angle=0,
+        153.5, 105.0, "/VSYS", "/+5V_EXT", pitch=10.16, polarized=True, angle=0,
         drill=1.1, pad_size=2.0, body_len=5.2, body_w=2.7
     )
     # C_BULK (100uF electrolytic): Pad 1(+)=/VSYS (150.25), Pad 2(-)=GND (152.75)
-    pcb.add_cap_electrolytic(c_bulk_ref, "100uF", 151.5, 113.5, "/VSYS", "GND")
+    pcb.add_cap_electrolytic(c_bulk_ref, "100uF", 151.5, 112.5, "/VSYS", "GND")
 
-    # D_LED (1N4148 DO-35, angle=180): Pad 2(A)=/VSYS left (158.69), Pad 1(K)=/LED_VDD right (166.31)
+    # D_LED (1N4148 DO-35, angle=180): Pad 2(A)=/VSYS left (148.69), Pad 1(K)=/LED_VDD right (156.31)
     pcb.add_axial(
         "Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal", d_led_ref, "1N4148",
-        162.5, 113.5, "/LED_VDD", "/VSYS", pitch=7.62, polarized=True, angle=180,
+        152.5, 119.5, "/LED_VDD", "/VSYS", pitch=7.62, polarized=True, angle=180,
         drill=0.8, pad_size=1.5, body_len=4.0, body_w=2.0
     )
-    # C_LED (100nF ceramic): Pad 1=GND (159.96), Pad 2=/LED_VDD (165.04)
-    pcb.add_cap_disc(c_led_ref, "100nF", 162.5, 119.0, "GND", "/LED_VDD")
-
-    # R_LED (330R): Pad 1=/LED_GPIO (150.19), Pad 2=/LED_DIN (157.81)
+    # R_LED (330R): Pad 1=/LED_GPIO (148.69), Pad 2=/LED_DIN (156.31)
     pcb.add_axial(
         "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal", r_led_ref, "330",
-        154.0, 122.11, "/LED_GPIO", "/LED_DIN", pitch=7.62, angle=0,
+        152.5, 124.5, "/LED_GPIO", "/LED_DIN", pitch=7.62, angle=0,
         drill=0.8, pad_size=1.5, body_len=5.4, body_w=2.2
     )
-    # LED1 (APA106-F5 staggered 1.27 mm) at (165.5, 125.0)
+    # C_LED (100nF ceramic): Pad 1=GND (159.96), Pad 2=/LED_VDD (165.04)
+    pcb.add_cap_disc(c_led_ref, "100nF", 162.5, 123.5, "GND", "/LED_VDD")
+    # LED1 (APA106-F5 staggered 1.27 mm) at (163.5, 130.5)
     pcb.add_led_apa106(
-        "LED1", "APA106-F5", 165.5, 125.0,
+        "LED1", "APA106-F5", 163.5, 130.5,
         "/LED_DIN", "/LED_VDD", "GND", "unconnected-(LED1-DOUT-Pad4)"
     )
 
     # Routing (Right wing)
-    pcb.add_track([(175.5, 114.46), (170.0, 109.5), (170.0, 106.5), (161.58, 106.5)], "/+5V_EXT", "F.Cu", 0.8)
-    pcb.add_track([pp(39), (148.5, 109.41), (151.42, 106.5)], "/VSYS", "F.Cu", 0.8)
-    pcb.add_track([(148.5, 109.41), (148.5, 113.5), (150.25, 113.5)], "/VSYS", "F.Cu", 0.8)
-    pcb.add_track([(151.42, 106.5), (155.8, 106.5), (155.8, 113.5), (158.69, 113.5)], "/VSYS", "F.Cu", 0.6)
-    pcb.add_track([(166.31, 113.5), (166.31, 117.73), (165.04, 119.0), (169.0, 119.0),
-                   (169.0, 124.365), (166.3, 124.365)], "/LED_VDD", "F.Cu", 0.5)
-    pcb.add_track([pp(34), (150.19, 122.11)], "/LED_GPIO", "B.Cu", 0.35)
-    pcb.add_track([(157.81, 122.11), (163.0, 122.11), (164.7, 123.095)], "/LED_DIN", "F.Cu", 0.35)
+    pcb.add_track([(165.5, 112.46), (160.5, 112.46), (160.5, 105.0), (158.58, 105.0)], "/+5V_EXT", "F.Cu", 0.8)
+    pcb.add_track([pp(39), (147.2, 109.41), (147.2, 105.0), (148.42, 105.0)], "/VSYS", "F.Cu", 0.8)
+    pcb.add_track([(147.2, 109.41), (147.2, 112.5), (150.25, 112.5)], "/VSYS", "F.Cu", 0.8)
+    pcb.add_track([(150.25, 112.5), (150.25, 116.5), (148.69, 116.5), (148.69, 119.5)], "/VSYS", "F.Cu", 0.6)
+    pcb.add_track([(156.31, 119.5), (158.0, 119.5), (158.0, 121.0), (165.04, 121.0),
+                   (165.04, 123.5), (166.5, 123.5), (166.5, 129.865), (164.30, 129.865)], "/LED_VDD", "F.Cu", 0.5)
+    pcb.add_track([pp(34), (148.69, 122.11), (148.69, 124.5)], "/LED_GPIO", "B.Cu", 0.35)
+    pcb.add_track([(156.31, 124.5), (156.31, 126.8), (160.8, 126.8), (162.70, 128.595)], "/LED_DIN", "F.Cu", 0.35)
 
     # Common B.Cu GND backbone (strictly outside RF keepout)
     for p in (3, 8, 13, 18):
@@ -2191,9 +2190,10 @@ def add_common_right_wing_pcb(pcb: PcbBuilder, pp, c_bulk_ref: str, d_led_ref: s
     pcb.add_track([pp(23), (147.5, pp(23)[1]), (147.5, pp(28)[1]), pp(28)], "GND", "B.Cu", 0.6)
     pcb.add_track([(124.5, pp(3)[1]), (142.0, pp(38)[1])], "GND", "B.Cu", 0.8)
 
-    pcb.add_track([pp(38), (152.75, 111.95), (152.75, 113.5), (152.75, 119.0), (159.96, 119.0)], "GND", "B.Cu", 0.6)
-    pcb.add_track([(159.96, 119.0), (159.96, 116.5), (171.0, 116.5), (175.5, 119.54)], "GND", "B.Cu", 0.6)
-    pcb.add_track([(159.96, 119.0), (159.96, 125.635), (164.7, 125.635)], "GND", "B.Cu", 0.6)
+    pcb.add_track([pp(38), (146.8, 111.95), (146.8, 108.5), (152.75, 108.5), (152.75, 112.5),
+                   (152.75, 117.0), (159.96, 117.0), (159.96, 123.5)], "GND", "B.Cu", 0.6)
+    pcb.add_track([(159.96, 117.0), (165.5, 117.54)], "GND", "B.Cu", 0.6)
+    pcb.add_track([(159.96, 123.5), (159.96, 131.135), (162.70, 131.135)], "GND", "B.Cu", 0.6)
 
 
 # ---------------------------------------------------------------------------
@@ -2390,48 +2390,47 @@ def build_dial_stepper_pcb() -> str:
     # Left wing: J4 Setup Hold Button
     pcb.add_header_1x02("J4", "SETUP_BTN", 115.0, 154.0, "/SETUP_BTN", "GND")
 
-    # Lower-right wing: J3 X27.168 header + 8x BAT85 Schottky clamp diode staircase
+    # Lower-right wing: J3 X27.168 header + 4-column P7.62mm BAT85 Schottky clamp array
     pcb.add_header_1x04(
-        "J3", "X27_STEPPER", 174.5, 143.70,
+        "J3", "X27_STEPPER", 164.5, 143.70,
         ["/STEP_A1", "/STEP_A2", "/STEP_B1", "/STEP_B2"],
         pin_labels=["A1", "A2", "B1", "B2"]
     )
     step_specs = [
-        ("D6", "D2", 149.0, 151.8, 139.89, "/STEP_A1"),
-        ("D7", "D3", 154.6, 157.4, 142.43, "/STEP_A2"),
-        ("D8", "D4", 160.2, 163.0, 144.97, "/STEP_B1"),
-        ("D9", "D5", 165.8, 168.6, 147.51, "/STEP_B2"),
+        ("D6", "D2", 148.8, 139.89, 27, "/STEP_A1"),
+        ("D7", "D3", 151.5, 142.43, 26, "/STEP_A2"),
+        ("D8", "D4", 154.2, 144.97, 25, "/STEP_B1"),
+        ("D9", "D5", 156.9, 147.51, 24, "/STEP_B2"),
     ]
-    for d_up, d_dn, x_up, x_dn, y_mid, net in step_specs:
-        # Upper clamp (+3V3 K top, STEP_x A bottom): (-6.9, 0) rotated 270 -> (0, -6.9) = ABOVE top pad
-        pcb.add_axial("Diode_THT:D_DO-35_SOD27_P10.16mm_Horizontal", d_up, "BAT85",
-                      x_up, round(y_mid - 5.08, 3), "+3V3", net, pitch=10.16,
+    for d_up, d_dn, col_x, y_bus, pnum, net in step_specs:
+        # Upper clamp (+3V3 K top @129.73, STEP_x A bottom @137.35): (-6.0, 0) rotated 270 -> above top pad
+        pcb.add_axial("Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal", d_up, "BAT85",
+                      col_x, 133.54, "+3V3", net, pitch=7.62,
                       polarized=True, angle=270, body_len=4.0, body_w=2.0,
-                      ref_offset=(-6.9, 0), ref_angle=0)
-        # Lower clamp (STEP_x K top, GND A bottom): (+6.9, 0) rotated 270 -> (0, +6.9) = BELOW bottom pad
-        pcb.add_axial("Diode_THT:D_DO-35_SOD27_P10.16mm_Horizontal", d_dn, "BAT85",
-                      x_dn, round(y_mid + 5.08, 3), net, "GND", pitch=10.16,
+                      ref_offset=(-6.0, 0), ref_angle=0)
+        # Lower clamp (STEP_x K top @150.05, GND A bottom @157.67): (+5.6, 0) rotated 270 -> below bottom pad
+        pcb.add_axial("Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal", d_dn, "BAT85",
+                      col_x, 153.86, net, "GND", pitch=7.62,
                       polarized=True, angle=270, body_len=4.0, body_w=2.0,
-                      ref_offset=(6.9, 0), ref_angle=0)
+                      ref_offset=(5.6, 0), ref_angle=0)
 
     pcb.add_silk_text("PICO ANEMOMETER v2.1", PICO_CX, 102.0, "B.SilkS", 1.1, 0.15)
     pcb.add_silk_text("DIAL STEPPER v2.1", 116.5, 159.2, "F.SilkS", 0.85, 0.15)
 
-    # Routing
-    pcb.add_track([pp(36), (147.5, 117.03), (147.5, 129.73), (149.0, 129.73),
-                   (154.6, 132.27), (160.2, 134.81), (165.8, 137.35)], "+3V3", "F.Cu", 0.6)
+    # Routing (+3V3 rail down at X=146.9 -> horizontal bus @129.73 across D6..D9 top pads)
+    pcb.add_track([pp(36), (146.9, 117.03), (146.9, 129.73), (156.9, 129.73)], "+3V3", "F.Cu", 0.6)
 
-    for pnum, x_up, x_dn, y_mid, net in [(27, 149.0, 151.8, 139.89, "/STEP_A1"),
-                                         (26, 154.6, 157.4, 142.43, "/STEP_A2"),
-                                         (25, 160.2, 163.0, 144.97, "/STEP_B1"),
-                                         (24, 165.8, 168.6, 147.51, "/STEP_B2")]:
-        pcb.add_track([pp(pnum), (x_up, y_mid), (x_dn, y_mid), (174.5, y_mid)], net, "F.Cu", 0.4)
+    # Stepper coils: horizontal F.Cu pp->J3 + vertical B.Cu D_up->D_dn joined cleanly by one via per coil
+    for _, _, col_x, y_bus, pnum, net in step_specs:
+        pcb.add_track([pp(pnum), (164.5, y_bus)], net, "F.Cu", 0.4)
+        pcb.add_via(col_x, y_bus, net, size=0.8, drill=0.4)
+        pcb.add_track([(col_x, 137.35), (col_x, 150.05)], net, "B.Cu", 0.4)
 
     pcb.add_track([(116.27, 154.0), (125.7, 154.0), pp(19)], "/SETUP_BTN", "F.Cu", 0.35)
 
     pcb.add_track([(113.73, 154.0), (113.73, 150.05), (124.5, 150.05)], "GND", "B.Cu", 0.6)
-    pcb.add_track([(147.5, pp(23)[1]), (151.8, 150.05), (157.4, 152.59),
-                   (163.0, 155.13), (168.6, 157.67)], "GND", "B.Cu", 0.6)
+    pcb.add_track([(147.3, pp(23)[1]), (147.3, 155.0), (148.3, 156.0), (148.3, 157.67), (156.9, 157.67)],
+                  "GND", "B.Cu", 0.6)
 
     pcb.add_gnd_zone("B.Cu")
     pcb.verify_geometry()
@@ -2443,7 +2442,7 @@ def build_dial_stepper_pcb() -> str:
 # ---------------------------------------------------------------------------
 BOM_MD = """# Pico Anemometer — Hardware BOM & Fabrication Guide (v2.1)
 
-All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **80.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 71.0 × 53.0 mm pattern).
+All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **70.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 61.0 × 53.0 mm pattern).
 
 All components sit in left/right wings outside the Raspberry Pi Pico 2 W footprint so IC sockets, trimpots, upright capacitors, and probe points remain unobstructed — and every board fits the identical 3D-printed enclosure.
 
@@ -2508,7 +2507,7 @@ Dedicated stepper gauge board driving bipolar **X27.168 / VID29-05** instrument 
 | `C1` | Ceramic Disc Capacitor | `100nF` (0.1 µF, 50V) | `P5.00mm` | 1 | Decoupling cap for `LED1` |
 | `C2` | Radial Electrolytic Capacitor | `100µF` (16V+) | `D6.3mm_P2.50mm` | 1 | Bulk decoupling on `VSYS` for Wi-Fi TX bursts (`+` = left pad) |
 | `D1` | Schottky Diode (Optional) | `1N5817` | `DO-41_P10.16mm` (`1.1 mm` drill) | 1 | Protects USB when using external 5V on `J2` (DNP if USB-powered) |
-| `D2–D9` | Schottky Clamp Diodes | `BAT85` | `DO-35_P10.16mm` | 8 | Inductive kickback clamps to `+3V3` (`D6–D9`) & `GND` (`D2–D5`) on `STEP_A1..B2` |
+| `D2–D9` | Schottky Clamp Diodes | `BAT85` | `DO-35_P7.62mm` | 8 | Inductive kickback clamps to `+3V3` (`D6–D9`) & `GND` (`D2–D5`) on `STEP_A1..B2` |
 | `D10` | Fast Switching Diode | `1N4148` | `DO-35_P7.62mm` | 1 | Drops `VSYS` (~4.75 V) to ~4.15 V `LED_VDD` for `APA106-F5` |
 | `LED1` | 5 mm Addressable RGB LED | **`APA106-F5`** (e.g. SparkFun `COM-12877`) | Staggered `1.27 mm` pitch (`0.9 mm` drill) | 1 | Verify pin order **`1:DIN, 2:VDD, 3:GND, 4:DOUT(flat)`** before soldering — do NOT drop in `PL9823-F5` |
 | `J2` | 2-Pin Screw Terminal (Optional) | 5.08 mm (KF301-2P) | `TerminalBlock_2P_P5.08mm` | 1 | External 5V power (`+5V`, `GND`, opening faces East; DNP if USB-powered) |

@@ -1,6 +1,6 @@
 # Pico Anemometer — Hardware BOM & Fabrication Guide (v2.1)
 
-All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **80.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 71.0 × 53.0 mm pattern).
+All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **70.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 61.0 × 53.0 mm pattern).
 
 All components sit in left/right wings outside the Raspberry Pi Pico 2 W footprint so IC sockets, trimpots, upright capacitors, and probe points remain unobstructed — and every board fits the identical 3D-printed enclosure.
 
@@ -65,7 +65,7 @@ Dedicated stepper gauge board driving bipolar **X27.168 / VID29-05** instrument 
 | `C1` | Ceramic Disc Capacitor | `100nF` (0.1 µF, 50V) | `P5.00mm` | 1 | Decoupling cap for `LED1` |
 | `C2` | Radial Electrolytic Capacitor | `100µF` (16V+) | `D6.3mm_P2.50mm` | 1 | Bulk decoupling on `VSYS` for Wi-Fi TX bursts (`+` = left pad) |
 | `D1` | Schottky Diode (Optional) | `1N5817` | `DO-41_P10.16mm` (`1.1 mm` drill) | 1 | Protects USB when using external 5V on `J2` (DNP if USB-powered) |
-| `D2–D9` | Schottky Clamp Diodes | `BAT85` | `DO-35_P10.16mm` | 8 | Inductive kickback clamps to `+3V3` (`D6–D9`) & `GND` (`D2–D5`) on `STEP_A1..B2` |
+| `D2–D9` | Schottky Clamp Diodes | `BAT85` | `DO-35_P7.62mm` | 8 | Inductive kickback clamps to `+3V3` (`D6–D9`) & `GND` (`D2–D5`) on `STEP_A1..B2` |
 | `D10` | Fast Switching Diode | `1N4148` | `DO-35_P7.62mm` | 1 | Drops `VSYS` (~4.75 V) to ~4.15 V `LED_VDD` for `APA106-F5` |
 | `LED1` | 5 mm Addressable RGB LED | **`APA106-F5`** (e.g. SparkFun `COM-12877`) | Staggered `1.27 mm` pitch (`0.9 mm` drill) | 1 | Verify pin order **`1:DIN, 2:VDD, 3:GND, 4:DOUT(flat)`** before soldering — do NOT drop in `PL9823-F5` |
 | `J2` | 2-Pin Screw Terminal (Optional) | 5.08 mm (KF301-2P) | `TerminalBlock_2P_P5.08mm` | 1 | External 5V power (`+5V`, `GND`, opening faces East; DNP if USB-powered) |

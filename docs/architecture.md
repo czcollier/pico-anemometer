@@ -172,9 +172,9 @@ All three PCBs (`sensor-node`, `dial-coil`, `dial-stepper`) are generated progra
 
 ### 4.1 Common PCB Spec (v2.1)
 
-- **Dimensions & Stackup:** `80.0 mm × 62.0 mm`, 2-layer `1.6 mm` FR-4, 100% Through-Hole (THT), JLCPCB 2-layer rules (min trace `0.35 mm`, clearance `0.22 mm`, solid bottom GND plane + explicit `B.Cu` GND backbone, zero vias). All three boards drop into the same enclosure.
+- **Dimensions & Stackup:** `70.0 mm × 62.0 mm`, 2-layer `1.6 mm` FR-4, 100% Through-Hole (THT), JLCPCB 2-layer rules (min trace `0.35 mm`, clearance `0.22 mm`, solid bottom GND plane + explicit `B.Cu` GND backbone; `0` vias on `sensor-node` / `dial-coil`, `4` coil-bus vias on `dial-stepper`). All three boards drop into the same enclosure.
 - **Full-Access Layout & RF Keepout:** Components sit in left/right wings outside the socketed Raspberry Pi Pico 2 W (`U1` centered at `(136.0, 131.0)` on PCB / `(36.0, 31.0)` in enclosure frame) so DIP-8 sockets, `3296W` trimpots, upright capacitors (`100 µF` bulk cap + `100 nF` ceramics), and probe points remain unobstructed. A dedicated T-shaped **RF Antenna Keepout** (`F.Cu` + `B.Cu` rule area and dashed `ANTENNA KEEPOUT` silkscreen) keeps all copper, traces, and parts clear of the South Pico antenna edge.
-- **Mounting & LED:** 4× M3 `3.2 mm` NPTH mounting holes on a `71.0 × 53.0 mm` pattern (`(4.5, 4.5)`, `(75.5, 4.5)`, `(4.5, 57.5)`, `(75.5, 57.5)` in enclosure coordinates). `LED1` (`APA106-F5` staggered `1.27 mm` pitch, `0.9 mm` drill) sits in the right wing at `(165.5, 125.0)` on PCB / `(65.5, 37.0)` in enclosure frame. `J4` (2-pin `SETUP_BTN`, `GP14` + `GND`) sits at `(115.0, 154.0)` across all three boards.
+- **Mounting & LED:** 4× M3 `3.2 mm` NPTH mounting holes on a `61.0 × 53.0 mm` pattern (`(4.5, 4.5)`, `(65.5, 4.5)`, `(4.5, 57.5)`, `(65.5, 57.5)` in enclosure coordinates). `LED1` (`APA106-F5` staggered `1.27 mm` pitch, `0.9 mm` drill) sits in the right wing at `(163.5, 130.5)` on PCB / `(63.5, 31.5)` in enclosure frame. `J4` (2-pin `SETUP_BTN`, `GP14` + `GND`) sits at `(115.0, 154.0)` across all three boards.
 
 ### 4.2 GPIO & Circuit Matrix
 
@@ -192,8 +192,8 @@ All three PCBs (`sensor-node`, `dial-coil`, `dial-stepper`) are generated progra
 ### 4.3 3D-Printable Enclosure (`hardware/scripts/generate_enclosure.py`)
 
 - Outputs watertight STLs [dial-enclosure-base.stl](../hardware/enclosure/dial-enclosure-base.stl) and [dial-enclosure-lid.stl](../hardware/enclosure/dial-enclosure-lid.stl) verified via `manifold3d` + `trimesh`.
-- **Dimensions:** `94.4 × 80.4 × 35.2 mm` outer (`90.0 × 76.0 mm` inner cavity, `2.2 mm` walls/floor/lid, `33.0 mm` base height clearing both micro-USB overmolds and vertical `J3` DuPont plugs).
-- **Features:** 4× `4.0 mm` PCB standoffs (`2.7 mm` M3 pilot holes matching `71.0 × 53.0 mm` PCB pattern), 4× corner lid pillars (countersunk M3), North micro-USB cutout (`14.0 × 10.5 mm` centered at `X = 36.0`), West wire exit slot (`18.0 × 8.0 mm` aligned with `J1` on both nodes), East wire exit slots (`12.0 × 8.0 mm` for `J2` + `13.0 × 16.5 mm` for `J3`), solid South wall (clear of Pico Wi-Fi antenna), and a `5.4 mm` viewing hole centered directly over `LED1` at `(65.5, 37.0)` (exported in installed orientation).
+- **Dimensions:** `84.4 × 80.4 × 35.2 mm` outer (`80.0 × 76.0 mm` inner cavity, `2.2 mm` walls/floor/lid, `33.0 mm` base height clearing both micro-USB overmolds and vertical `J3` DuPont plugs).
+- **Features:** 4× `4.0 mm` PCB standoffs (`2.7 mm` M3 pilot holes matching `61.0 × 53.0 mm` PCB pattern), 4× corner lid pillars (countersunk M3), North micro-USB cutout (`14.0 × 10.5 mm` centered at `X = 36.0`), West wire exit slot (`18.0 × 8.0 mm` aligned with `J1` on both nodes), East wire exit slots (`12.0 × 8.0 mm` centered at `Y = 47.0` for `J2` + `13.0 × 16.5 mm` for `J3`), solid South wall (clear of Pico Wi-Fi antenna), and a `5.4 mm` viewing hole centered directly over `LED1` at `(63.5, 31.5)` (exported in installed orientation).
 
 ---
 

@@ -9,7 +9,7 @@
     (date "2026-12-13")
     (rev "2.1")
     (comment 1 "Raspberry Pi Pico 2 W Anemometer Project")
-    (comment 2 "Through-Hole (THT) — 80x62mm Full-Access Layout + RF Keepout")
+    (comment 2 "Through-Hole (THT) — 70x62mm Full-Access Layout + RF Keepout")
   )
   (lib_symbols
     (symbol "Custom:RaspberryPi_Pico_2W"
@@ -774,7 +774,7 @@
   (wire (pts (xy 180.34 113.03) (xy 185.42 113.03)) (stroke (width 0) (type default)) (uuid "c6468642-79e5-5a99-987c-6e6efb459c90"))
   (junction (at 167.64 116.84) (diameter 0) (color 0 0 0 0) (uuid "b782582d-d953-571a-a418-ae1d3284f2bc"))
   (label "DIAL_NEG" (at 170.18 116.84 0) (fields_autoplaced yes) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "5af7b154-5a3b-5458-9d9d-9c0856b994c4"))
-  (text "MOVING-COIL DIAL v2.1 NOTES:\n- Full-access 80x62mm layout (same footprint as Sensor & Stepper Dial).\n- Moving-coil driver: GP12 -> R1 (1k) -> Q1 (PN2222A, E-B-C) -> J1 (D+/D-), D2 flyback.\n- Coarse trim: R2 (100R/0R) + RV1 (50k 3296W failsafe rheostat: CW = more deflection;\n  covers 50uA-30mA vintage meters before software PWM calibration).\n- LED1 is APA106-F5 via D3 (1N4148 ~4.15V); J4 (GP14) = optional Wi-Fi setup button." (exclude_from_sim no) (at 33.0 165.0 0) (effects (font (size 1.27 1.27)) (justify left top)) (uuid "cd9008fb-d416-5a64-aa00-26698c13509e"))
+  (text "MOVING-COIL DIAL v2.1 NOTES:\n- Full-access 70x62mm layout (same footprint as Sensor & Stepper Dial).\n- Moving-coil driver: GP12 -> R1 (1k) -> Q1 (PN2222A, E-B-C) -> J1 (D+/D-), D2 flyback.\n- Coarse trim: R2 (100R/0R) + RV1 (50k 3296W failsafe rheostat: CW = more deflection;\n  covers 50uA-30mA vintage meters before software PWM calibration).\n- LED1 is APA106-F5 via D3 (1N4148 ~4.15V); J4 (GP14) = optional Wi-Fi setup button." (exclude_from_sim no) (at 33.0 165.0 0) (effects (font (size 1.27 1.27)) (justify left top)) (uuid "cd9008fb-d416-5a64-aa00-26698c13509e"))
   (sheet_instances
     (path "/" (page "1"))
   )
