@@ -2,3 +2,22 @@
 secrets.py
 .venv/
 tmp.py
+
+# Pico Wi-Fi / OTA / device settings & staged build artifacts (built from ../pico-wifi-ota via `just build`)
+wifi.json
+settings.json
+lib/
+boot.py
+ota_state.json
+ota_pending
+ota_tried
+main.bak.py
+main.new.py
+
+# Raw imported chat archive (contains historical credentials; keep local-only)
+docs/gemini-conversation-transcript.md
+
+# Python / OS
+__pycache__/
+*.pyc
+.DS_Store

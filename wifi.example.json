@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "ssid": "YOUR_HOME_WIFI_SSID",
+      "password": "YOUR_HOME_WIFI_PASSWORD"
+    }
+  ],
+  "firebase_project_id": "YOUR_FIREBASE_PROJECT_ID",
+  "device_token": "PASTE_DEVICE_TOKEN_FROM_WEB_UI",
+  "ota_poll_interval_ms": 15000
+}

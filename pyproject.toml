@@ -1,0 +1,16 @@
+[project]
+name = "pico-anemometer"
+version = "1.0.0"
+description = "Raspberry Pi Pico 2 W Anemometer Sensor & Analog Dial Nodes"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pico-wifi-ota",
+    "mpremote>=1.23.0",
+    "micropython-rp2-stubs>=1.23.0",
+]
+
+[tool.uv.sources]
+pico-wifi-ota = { path = "../pico-wifi-ota", editable = true }

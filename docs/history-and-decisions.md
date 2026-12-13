@@ -1,0 +1,76 @@
+# Pico Anemometer — Project History & Architecture Decisions
+
+Chronological evolution of the project (git history, the early 199-turn Gemini prototyping transcript, and subsequent hardware/platform work) together with the key Architecture Decision Records (ADRs).
+
+---
+
+## 1. Chronological Evolution
+
+### Phase 1 — Simulation, Frequency Counting & Dual-Core Firmware
+*Git: `4876116`–`1e4be83`, `5b2c0ae`, `56540a2`–`fc65bde` | Transcript: Turns 1–16, 59–77, 148–155*
+
+- Ported a C++ `SinewaveGenerator` (`sinewave_generator.py`) and built a hysteresis-based `FrequencyCounter` (`frequency_counter.py`) plus fixed-size `array('f')` `MovingAverage` (`moving_average.py`) to compute smoothed anemometer frequency.
+- Split firmware execution across both cores of the Raspberry Pi Pico 2 W using `_thread`: Core 1 runs the continuous 20 ms sampling loop (`sensor_loop`) while Core 0 handles Wi-Fi, NTP, JWT signing, and HTTPS calls (`main_loop`) so blocking network/TLS operations do not drop pulses.
+- Added `local_dev/` hardware mocks (`machine.py`, `network.py`, `boot.py`) to test firmware logic on Linux (`1e4be83`).
+- Diagnosed longevity stalls and heap churn (`56540a2`, `24e8b15`, `fc65bde`): added `@micropython.native` annotations, `const()` declarations, compact timestamp formatting (`timestamp.py`), and preallocated/reused dictionaries (`FB_MESSAGE`, `JWT_PAYLOAD`, `AUTH_HEADERS`) to minimize MicroPython heap allocations.
+
+### Phase 2 — Anemometer Front-End Hardware (ADC/BJT → LM358 Comparator)
+*Git: `11c51bf` | Transcript: Turns 17–58, 82–99*
+
+- The passive magnet/coil cup anemometer generates a low-voltage AC sine wave proportional to rotational speed with no external power input.
+- Early direct-ADC and BJT transistor prototypes suffered from 60 Hz household EMI that masked low wind speeds (1–5 mph) on the raw ADC signal.
+- Switched to an **LM358** dual op-amp configured as a voltage comparator with a resistive reference threshold (~0.30 V via `100kΩ` / `10kΩ` divider) and `10kΩ` pull-up (`11c51bf`), converting weak anemometer pulses into a clean 0–3.3 V digital signal on **GP15** (`Pin 20`) with a 5 s timeout so rotations `< 1 Hz` still register cleanly.
+
+### Phase 3 — Custom `fastrsa` MicroPython C Module & JWT Auth
+*Git: `26e3aaa`, `8d5657b`, `8e72253`, `d4f76b4` | Transcript: Turns 64–70, 100–154*
+
+- Pure-Python RSA signing (`micropython_rsa`) for Google Service Account RS256 JWTs was slow on the Pico and blocked Firebase updates during periodic token refreshes (`26e3aaa`).
+- Replaced it with a custom MicroPython C user module (`fastrsa`) wrapping MicroPython's bundled **mbedTLS** (`mbedtls_rsa_rsassa_pkcs1_v15_sign`), compiled for **`RPI_PICO2_W`** (rather than `RPI_PICO_W`) with both `micropython.cmake` and `micropython.mk` (and lowercase `static`), verified on both Unix and `rp2` ports (`8e72253`).
+- Added `scripts/mbedtls_key_extractor.py` to export `RSA_{N,E,D,P,Q}_HEX` CRT parameters from a GCP service account JSON file, and moved the OAuth2 bearer token from a URL parameter into HTTP `Authorization` headers (`d4f76b4`).
+
+### Phase 4 — Vintage Analog Dial & Shared Codebase
+*Git: `a7ded34`–`876c7e8` | Transcript: Turns 78–81, 156–176*
+
+- Investigation of the original vintage analog wind-speed meter revealed internal series/parallel capacitors causing the needle to react only to changing AC signals.
+- Bypassed the capacitors electrically (leaving the original vintage capacitors physically mounted inside the meter for historical preservation) and drove the meter coil via **GP12** at 1 kHz PWM through an NPN transistor driver. Calibration sweeps (`dial_test.py`) showed the meter reaches full-scale deflection around duty `1800–3000 / 65535` without an added series resistor.
+- Extracted `firebase.py` from `sensor.py`, added experimental `pubsub.py` (`a7ded34`), introduced `dial.py` (`a750e66`), and unified both nodes into one repository dispatched from `main.py`.
+
+### Phase 5 — Programmatic KiCad 8 PCBs, Stepper Support & 3D Enclosure
+*Transcript: Turns 177–199 (EasyEDA transition) → KiCad 8 & enclosure migration*
+
+- Early breadboard-to-PCB work in EasyEDA (documented up through Turn 199 of the early Gemini transcript, where four schematic wiring errors were flagged) established the nested physical packaging strategy: soldering low-profile components (`< 4 mm`) flat underneath a socketed Pico 2 W (`~8.5 mm` female headers).
+- Replaced manual EasyEDA schematic drafting with a deterministic Python KiCad 8 generator ([generate_kicad.py](../hardware/scripts/generate_kicad.py)) producing two `48.0 × 68.0 mm`, 100% THT, JLCPCB-ready boards:
+  - **Sensor Node (`sensor-node` v1.1):** `LM358` comparator + `GP15`, unused op-amp ch2 tied safely as unity follower, `1N5817` external 5 V protection diode (`J2`), and a 5 mm addressable RGB LED (`LED1`) on **GP28** outside the Pico footprint.
+  - **Dial Node (`dial-node` v1.2):** `PN2222A` + `1N4148` flyback + optional `R2` current-limit resistor on **GP12** (`J1`), `LED1` on **GP28**, `D1`/`J2`, plus an optional 4-pin header (`J3`: **GP21, GP20, GP19, GP18**) for an `X27.168` / `VID29-05` gauge stepper paired with the non-blocking `X27Stepper` driver in `dial.py`.
+- Added [generate_enclosure.py](../hardware/scripts/generate_enclosure.py) using `manifold3d` + `trimesh` to export watertight Dial Node STLs ([dial-enclosure-base.stl](../hardware/enclosure/dial-enclosure-base.stl) and [dial-enclosure-lid.stl](../hardware/enclosure/dial-enclosure-lid.stl)) with M3 standoffs, USB/wire cutouts, and an aligned 5.4 mm LED viewing hole.
+
+### Phase 6 — `pico-wifi-ota` Platform Integration & Modern Tooling
+*Platform & tooling modernization*
+
+- Integrated sibling repository `../pico-wifi-ota` via `pyproject.toml` (`uv` editable dev dependency) and [justfile](../justfile) (`just build` / `just deploy` / `just repl` / `just clean`), staging compiled `.mpy` modules into `lib/pico_wifi_ota/` and `boot.py` without duplicating library source in git.
+- Upgraded `main.py`, `sensor.py`, and `dial.py` to replace hardcoded `MODE` and blocking `czc_wifi.py` with:
+  - On-device `settings.json` boot configuration (`mode`: `"sensor"`, `"dial"`, `"dial_stepper"` + LED/button/dial parameters).
+  - `WifiManager` multi-network STA + non-blocking captive portal AP (`192.168.4.1`).
+  - `FirestoreOTA` (`deviceFirmware/{device_token}`) + `boot.py` rollback guard (`confirm_boot()`).
+  - Multi-state `StatusLED` (onboard + `GP28` RGB LED) and optional `HoldButton`.
+
+---
+
+## 2. Architecture Decision Records (ADRs)
+
+| ID | Decision | Rationale / Why | Trade-offs / Consequences |
+| :--- | :--- | :--- | :--- |
+| **ADR-1** | **Dual-core `_thread` split on Sensor Node** (`sensor_loop` Core 1, `main_loop` Core 0) | Blocking NTP, TLS, and HTTPS calls on Core 0 previously dropped anemometer pulses. | Requires `_thread.allocate_lock()` synchronization (`data_lock`) and clean thread exit flags. |
+| **ADR-2** | **LM358 comparator front-end on `GP15`** instead of raw ADC sampling | 60 Hz household EMI overwhelmed the weak low-wind sine wave on raw ADC and BJT attempts. | Clean 0–3.3 V digital pulses down to `< 1 Hz`; sensitivity fixed by hardware divider (~0.30 V) rather than software threshold. |
+| **ADR-3** | **Custom `fastrsa` mbedTLS C user module** for RS256 JWT signing | Pure-Python RSA was far too slow and stalled updates during hourly OAuth2 token refreshes. | Fast native signing via MicroPython's bundled mbedTLS; requires a custom `RPI_PICO2_W` MicroPython UF2 and CRT key parameters (`RSA_{N,E,D,P,Q}_HEX`). |
+| **ADR-4** | **Bypass vintage meter capacitors; support both PWM coil and `X27.168` stepper on one Dial PCB** | Internal vintage capacitors blocked DC/PWM deflection; preserving them mounted keeps historical artifact intact while `J3` adds modern stepper flexibility. | Same `dial-node` PCB supports either original moving-coil (`J1`, `GP12`) or `X27.168` (`J3`, `GP21–18`) selected by `settings.json`. |
+| **ADR-5** | **Programmatic KiCad 8 + Manifold3D generation** instead of manual EasyEDA GUI editing | Manual EasyEDA schematics accumulated wiring errors and weren't reproducible in VCS; Python generators make footprints, coordinates, clearance, BOM, and watertight STLs deterministic. | Never hand-edit `hardware/kicad/` files or `BOM.md`; modify `hardware/scripts/generate_*.py` and regenerate. |
+| **ADR-6** | **Share `../pico-wifi-ota` as `.mpy` binaries via `uv` + `just`** | Avoids copy-pasting Wi-Fi portal, OTA rollback, and status LED code across multiple Pico projects while keeping firmware binaries compact. | Requires sibling `../pico-wifi-ota` checkout on the host for `just build`/`just deploy`; OTA itself only updates `main.py` (multi-file changes require USB deploy). |
+| **ADR-7** | **Unified firmware codebase dispatched by on-device `settings.json`** | Eliminates divergent branches or manual `MODE` edits before flashing sensor vs. dial hardware. | Each Pico stores its own `settings.json` + `wifi.json` + `secrets.py` alongside identical `.py`/`.mpy` code. |
+
+---
+
+## 3. Open Next Steps
+
+- Order/fabricate and assemble `sensor-node` v1.1 and `dial-node` v1.2 PCBs (see [hardware/kicad/BOM.md](../hardware/kicad/BOM.md)) and test-fit the 3D-printed Dial Node enclosure.
+- Address minor firmware debt documented in [architecture.md](./architecture.md#6-known-quirks-limitations--technical-debt) when convenient (`jwt_auth.py` `None` return guard, `firebase.send_to_firebase` error propagation, `pubsub.py` payload key if Pub/Sub is enabled, and updating `local_dev/` mocks).

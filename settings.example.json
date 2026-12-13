@@ -1,0 +1,17 @@
+{
+  "mode": "sensor",
+  "ap_ssid": "",
+  "rgb_led_pin": 28,
+  "rgb_led_order": "RGB",
+  "rgb_led_brightness": 0.25,
+  "setup_btn_pin": null,
+  "dial": {
+    "scale_factor": 2.5,
+    "max_ws": 100,
+    "max_duty_cycle": 1800,
+    "stepper_pins": [21, 20, 19, 18],
+    "stepper_max_steps": 810,
+    "stepper_zero_offset": 0,
+    "stepper_reverse": false
+  }
+}
