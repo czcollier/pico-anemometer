@@ -54,6 +54,24 @@ Chronological evolution of the project (git history, the early 199-turn Gemini p
   - `FirestoreOTA` (`deviceFirmware/{device_token}`) + `boot.py` rollback guard (`confirm_boot()`).
   - Multi-state `StatusLED` (onboard + `GP28` RGB LED) and optional `HoldButton`.
 
+### Phase 7 — v2.0 Hardware Revision (LM393, APA106-F5, Clamp Protection & RF Keepout)
+*PCB & enclosure correctness audit and v2.0 redesign*
+
+- Audited v1.x KiCad artifacts against datasheets, `kicad-cli` ERC/DRC, and the `pcb-design-jlcpcb` workflow, uncovering six fabrication/reliability gaps (`LM358` `-0.3 V` input limit & `~0.7 V` `V_OL` under `10 kΩ` pull-up, `PL9823`/`APA106` pinout conflict + `3.3 V` under-voltage + `2.00 mm` pitch, unprotected `X27.168` GPIO lines on `J3`, missing RF antenna keepout, `0.8 mm` drill on `1N5817` DO-41, and enclosure Z-height clipping).
+- Upgraded [generate_kicad.py](../hardware/scripts/generate_kicad.py) to **v2.0** (`80.0 × 62.0 mm`, zero-via full-access wing layout, `71.0 × 53.0 mm` M3 pattern, T-shaped `F.Cu`/`B.Cu` RF Antenna Keepout, `100 µF` bulk cap on `VSYS`, `1.1 mm` DO-41 drill, exact schematic↔PCB parity, built-in geometric self-check, and per-board PCBJam zips):
+  - **Sensor Node v2.0:** Replaced `LM358` with socketed **`LM393`** open-collector comparator + `330 kΩ` hysteresis (`~50 mV`) + `4.7 kΩ` / `22 kΩ` / `BAT85` / `1N4148` bipolar input protection.
+  - **Dial Node v2.0:** Added **8× `BAT85`** Schottky clamp diodes on `J3` (`GP21–GP18`) to `+3V3` and `GND`.
+  - **Both Nodes:** Standardized on **`APA106-F5`** (`1:DIN, 2:VDD, 3:GND, 4:DOUT(flat)`) in a staggered `1.27 mm` footprint, powered from `VSYS` through a `1N4148` diode drop (`~4.15 V` `LED_VDD`).
+- Updated [generate_enclosure.py](../hardware/scripts/generate_enclosure.py) (`94.4 × 80.4 × 35.2 mm`, `33.0 mm` base height, West `J1` + East `J2`/`J3` cutouts, solid South antenna wall, `(65.5, 37.0)` LED window) and regenerated watertight STLs.
+
+### Phase 8 — v2.1 3-Board Split, Coarse Coil Trim & Setup Button Header
+*Hardware modularization for gifted vintage dials & field Wi-Fi setup*
+
+- Split the combined `dial-node` v2.0 PCB into two single-purpose, form-factor-identical (`80.0 × 62.0 mm`, `71.0 × 53.0 mm` M3 pattern) boards so builds only populate the hardware actually needed while sharing the exact same enclosure STLs:
+  - **Moving-Coil Dial (`dial-coil` v2.1):** Dedicated `GP12` PWM moving-coil driver (`Q1`/`R1`/`D2`/`J1`) enhanced with `R2` (`100 Ω` floor resistor) + `RV1` (`50 kΩ` Bourns `3296W` failsafe rheostat, CW = more deflection) so arbitrary vintage eBay meters (`50 µA – 30+ mA`) can be coarse-matched to full scale in hardware before software PWM curve calibration.
+  - **Stepper Dial (`dial-stepper` v2.1):** Clean `X27.168`/`VID29-05` stepper board (`J3` + 8× `BAT85` clamp diodes `D2–D9`).
+- Added a common 2-pin `SETUP_BTN` header (`J4`: `GP14` + `GND`) across all three v2.1 boards (`sensor-node`, `dial-coil`, `dial-stepper`) for optional panel momentary pushbuttons (`HoldButton`), standardized `LED1` pads to `0.9 mm` drill (`roundrect` Pad 1) + `>= 0.15 mm` silkscreen strokes, and removed the superseded combined `dial-node/` directory.
+
 ---
 
 ## 2. Architecture Decision Records (ADRs)
@@ -61,10 +79,10 @@ Chronological evolution of the project (git history, the early 199-turn Gemini p
 | ID | Decision | Rationale / Why | Trade-offs / Consequences |
 | :--- | :--- | :--- | :--- |
 | **ADR-1** | **Dual-core `_thread` split on Sensor Node** (`sensor_loop` Core 1, `main_loop` Core 0) | Blocking NTP, TLS, and HTTPS calls on Core 0 previously dropped anemometer pulses. | Requires `_thread.allocate_lock()` synchronization (`data_lock`) and clean thread exit flags. |
-| **ADR-2** | **LM358 comparator front-end on `GP15`** instead of raw ADC sampling | 60 Hz household EMI overwhelmed the weak low-wind sine wave on raw ADC and BJT attempts. | Clean 0–3.3 V digital pulses down to `< 1 Hz`; sensitivity fixed by hardware divider (~0.30 V) rather than software threshold. |
+| **ADR-2** | **Protected `LM393` comparator front-end on `GP15`** (upgraded from `LM358`) | 60 Hz EMI overwhelmed raw ADC/BJT attempts; `LM393` open-collector output gives crisp `V_OL < 0.15 V` vs RP2350 `0.8 V` `V_IL`, while `4.7 kΩ` + `BAT85`/`1N4148` clamps protect against bipolar AC swings `< -0.3 V` and `330 kΩ` adds `~45 mV` hysteresis. | Clean 0–3.3 V pulses down to `< 1 Hz`; switching threshold (~0.30 V) and hysteresis (~45 mV) set in hardware. |
 | **ADR-3** | **Custom `fastrsa` mbedTLS C user module** for RS256 JWT signing | Pure-Python RSA was far too slow and stalled updates during hourly OAuth2 token refreshes. | Fast native signing via MicroPython's bundled mbedTLS; requires a custom `RPI_PICO2_W` MicroPython UF2 and CRT key parameters (`RSA_{N,E,D,P,Q}_HEX`). |
-| **ADR-4** | **Bypass vintage meter capacitors; support both PWM coil and `X27.168` stepper on one Dial PCB** | Internal vintage capacitors blocked DC/PWM deflection; preserving them mounted keeps historical artifact intact while `J3` adds modern stepper flexibility. | Same `dial-node` PCB supports either original moving-coil (`J1`, `GP12`) or `X27.168` (`J3`, `GP21–18`) selected by `settings.json`. |
-| **ADR-5** | **Programmatic KiCad 8 + Manifold3D generation** instead of manual EasyEDA GUI editing | Manual EasyEDA schematics accumulated wiring errors and weren't reproducible in VCS; Python generators make footprints, coordinates, clearance, BOM, and watertight STLs deterministic. | Never hand-edit `hardware/kicad/` files or `BOM.md`; modify `hardware/scripts/generate_*.py` and regenerate. |
+| **ADR-4** | **Bypass vintage meter capacitors; split `dial-coil` (with `RV1` trim) & `dial-stepper` on a common `80 × 62 mm` footprint** | Internal vintage capacitors blocked DC/PWM deflection; separating `dial-coil` and `dial-stepper` eliminates 8–10 unpopulated DNP components per build, while `R2` (`100 Ω`) + `RV1` (`50 kΩ`) safely protects and coarse-scales diverse vintage coils before software calibration. | Three dedicated boards (`sensor-node`, `dial-coil`, `dial-stepper`) fit one enclosure; `settings.json` still selects `"dial"` vs `"dial_stepper"`. |
+| **ADR-5** | **Programmatic KiCad 8 (v2.1 full-access wing layout) + Manifold3D generation** | Manual EasyEDA drafting accumulated wiring errors; moving parts to `80 × 62 mm` side wings accommodates a DIP-8 socket, `3296W` trimpot, `J4` button header, upright `100 µF` bulk cap, `APA106-F5` (`0.9 mm` drill, `VSYS` via `1N4148`), 8× `BAT85` clamps, and an unobstructed Pico RF Keepout with 0 ERC/DRC/parity errors. | Never hand-edit `hardware/kicad/` files or `BOM.md`; modify `hardware/scripts/generate_*.py` and regenerate (including per-board `sensor-node.zip`, `dial-coil.zip`, and `dial-stepper.zip`). |
 | **ADR-6** | **Share `../pico-wifi-ota` as `.mpy` binaries via `uv` + `just`** | Avoids copy-pasting Wi-Fi portal, OTA rollback, and status LED code across multiple Pico projects while keeping firmware binaries compact. | Requires sibling `../pico-wifi-ota` checkout on the host for `just build`/`just deploy`; OTA itself only updates `main.py` (multi-file changes require USB deploy). |
 | **ADR-7** | **Unified firmware codebase dispatched by on-device `settings.json`** | Eliminates divergent branches or manual `MODE` edits before flashing sensor vs. dial hardware. | Each Pico stores its own `settings.json` + `wifi.json` + `secrets.py` alongside identical `.py`/`.mpy` code. |
 
@@ -72,5 +90,6 @@ Chronological evolution of the project (git history, the early 199-turn Gemini p
 
 ## 3. Open Next Steps
 
-- Order/fabricate and assemble `sensor-node` v1.1 and `dial-node` v1.2 PCBs (see [hardware/kicad/BOM.md](../hardware/kicad/BOM.md)) and test-fit the 3D-printed Dial Node enclosure.
+- Upload `hardware/sensor-node.zip`, `hardware/dial-coil.zip`, and `hardware/dial-stepper.zip` to PCBJam (press `B` to refill `B.Cu`, export Gerbers with Protel extensions unchecked + Excellon drills — or export directly via local `kicad-cli`), order v2.1 boards from JLCPCB, and test-fit the 3D-printed enclosure.
+- When ready for firmware/UI work: add captive-portal / hosted-UI settings (`scale_factor`, `max_duty_cycle` / curve calibration, data-source selection between local sensor RTDB vs external weather stream) leveraging `J4` (`GP14` `HoldButton`) and `../spyder-fbv-bt` patterns.
 - Address minor firmware debt documented in [architecture.md](./architecture.md#6-known-quirks-limitations--technical-debt) when convenient (`jwt_auth.py` `None` return guard, `firebase.send_to_firebase` error propagation, `pubsub.py` payload key if Pub/Sub is enabled, and updating `local_dev/` mocks).

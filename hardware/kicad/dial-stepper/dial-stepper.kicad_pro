@@ -58,7 +58,7 @@
     "viewports": []
   },
   "meta": {
-    "filename": "dial-node.kicad_pro",
+    "filename": "dial-stepper.kicad_pro",
     "version": 1
   },
   "net_settings": {
@@ -123,7 +123,7 @@
   },
   "sheets": [
     [
-      "bcc7cc28-a13d-5938-b243-41c61762b47e",
+      "a7c9f996-331f-504e-9782-42d544381021",
       "Root"
     ]
   ],

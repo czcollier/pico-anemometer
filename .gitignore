@@ -21,3 +21,12 @@ docs/gemini-conversation-transcript.md
 __pycache__/
 *.pyc
 .DS_Store
+
+# KiCad / PCBJam local state, backups & caches
+*.kicad_prl
+*-backups/
+*.lck
+*.kicad_pcb-bak
+*.kicad_sch-bak
+*.kicad_pro-bak
+fp-info-cache

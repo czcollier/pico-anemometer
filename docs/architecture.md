@@ -13,8 +13,8 @@ DATA PLANE (Telemetry & Display)
      (low-V AC sine wave)
              │  J1 (SIG, GND)
              ▼
-  [Sensor Node PCB v1.1]
-     LM358 Comparator (~0.30 V ref) ──► GP15 (Pin 20)
+  [Sensor Node PCB v2.1 (`sensor-node`)]
+     Input clamp (R5/R6/D2/D3) ─► LM393 Comparator (~0.30 V ref, ~45 mV hyst) ──► GP15 (Pin 20)
              │
              ▼
   [Pico 2 W — mode: "sensor"]
@@ -28,20 +28,20 @@ DATA PLANE (Telemetry & Display)
      { "wind_speed": <Hz>, "timestamp": "YYYY-MM-DD HH:MM:SS", "source": "device_<SENSOR_ID>" }
              │
              ▼  GET every 5 s (RS256 JWT Bearer auth)
-  [Pico 2 W — mode: "dial" | "dial_stepper"]
+  [Pico 2 W — mode: "dial" (`dial-coil` v2.1) | "dial_stepper" (`dial-stepper` v2.1)]
      current_reading = clamp(wind_speed * scale_factor, 0, max_ws)
-             ├── mode: "dial" ─────────► GP12 (1 kHz PWM) ─► PN2222A + 1N4148 ─► J1 (Analog Meter Coil)
-             └── mode: "dial_stepper" ─► GP21,20,19,18 ─────► J3 (X27.168 / VID29-05 Stepper)
+             ├── mode: "dial" ─────────► GP12 (1 kHz PWM) ─► PN2222A + R2(100Ω)/RV1(50k) + D2 ─► J1 (Analog Meter Coil)
+             └── mode: "dial_stepper" ─► GP21,20,19,18 + 8× BAT85 clamps (D2–D9) ─────────────► J3 (X27.168 / VID29-05 Stepper)
 
 
-CONTROL PLANE (Both Nodes — via ../pico-wifi-ota)
+CONTROL PLANE (All Three Nodes — via ../pico-wifi-ota)
 ================================================
   boot.py (OTA rollback guard: ota_pending / ota_tried / main.bak.py -> main.py)
      │
      ▼
   main.py: load_settings("settings.json")
-     ├─► StatusLED (onboard LED + 5 mm RGB LED on GP28)
-     ├─► HoldButton (optional setup_btn_pin, 2000 ms hold)
+     ├─► StatusLED (onboard LED + 5 mm APA106-F5 RGB LED on GP28, VSYS via 1N4148 drop)
+     ├─► HoldButton (optional setup_btn_pin on J4/GP14, 2000 ms hold -> captive portal)
      ├─► WifiManager ("wifi.json" multi-network STA or 192.168.4.1 captive portal)
      ├─► FirestoreOTA (polls Cloud Firestore deviceFirmware/{device_token} for main.py updates)
      └─► confirm_boot() (disarms boot.py rollback guard)
@@ -168,30 +168,32 @@ Required module constants consumed by `firebase.py` and `jwt_auth.py`:
 
 ## 4. Hardware & Mechanical Architecture
 
-Both PCBs are generated programmatically by [generate_kicad.py](../hardware/scripts/generate_kicad.py) and documented in [hardware/kicad/BOM.md](../hardware/kicad/BOM.md).
+All three PCBs (`sensor-node`, `dial-coil`, `dial-stepper`) are generated programmatically by [generate_kicad.py](../hardware/scripts/generate_kicad.py) (with built-in geometric/connectivity/keepout verification and per-board PCBJam zips [sensor-node.zip](../hardware/sensor-node.zip), [dial-coil.zip](../hardware/dial-coil.zip), and [dial-stepper.zip](../hardware/dial-stepper.zip)) and documented in [hardware/kicad/BOM.md](../hardware/kicad/BOM.md).
 
-### 4.1 Common PCB Spec
+### 4.1 Common PCB Spec (v2.1)
 
-- **Dimensions & Stackup:** `48.0 mm × 68.0 mm`, 2-layer `1.6 mm` FR-4, 100% Through-Hole (THT), JLCPCB 2-layer rules (min trace `0.30 mm`, clearance `0.20 mm`, solid bottom GND plane + explicit `B.Cu` GND backbone).
-- **Mounting & Packaging:** 4× M3 mounting holes on a `40.0 × 60.0 mm` pattern (`(4, 4)`, `(44, 4)`, `(4, 64)`, `(44, 64)` in enclosure coordinates). Low-profile components (`< 4 mm`) nest flat on the PCB *underneath* the socketed Raspberry Pi Pico 2 W (`2× 1×20` female headers, `~8.5 mm` height, leaving `~4.5 mm` clearance). `LED1` sits outside the Pico footprint on the right edge (`X=143.5` on PCB / `(43.5, 33.0)` in enclosure frame).
+- **Dimensions & Stackup:** `80.0 mm × 62.0 mm`, 2-layer `1.6 mm` FR-4, 100% Through-Hole (THT), JLCPCB 2-layer rules (min trace `0.35 mm`, clearance `0.22 mm`, solid bottom GND plane + explicit `B.Cu` GND backbone, zero vias). All three boards drop into the same enclosure.
+- **Full-Access Layout & RF Keepout:** Components sit in left/right wings outside the socketed Raspberry Pi Pico 2 W (`U1` centered at `(136.0, 131.0)` on PCB / `(36.0, 31.0)` in enclosure frame) so DIP-8 sockets, `3296W` trimpots, upright capacitors (`100 µF` bulk cap + `100 nF` ceramics), and probe points remain unobstructed. A dedicated T-shaped **RF Antenna Keepout** (`F.Cu` + `B.Cu` rule area and dashed `ANTENNA KEEPOUT` silkscreen) keeps all copper, traces, and parts clear of the South Pico antenna edge.
+- **Mounting & LED:** 4× M3 `3.2 mm` NPTH mounting holes on a `71.0 × 53.0 mm` pattern (`(4.5, 4.5)`, `(75.5, 4.5)`, `(4.5, 57.5)`, `(75.5, 57.5)` in enclosure coordinates). `LED1` (`APA106-F5` staggered `1.27 mm` pitch, `0.9 mm` drill) sits in the right wing at `(165.5, 125.0)` on PCB / `(65.5, 37.0)` in enclosure frame. `J4` (2-pin `SETUP_BTN`, `GP14` + `GND`) sits at `(115.0, 154.0)` across all three boards.
 
 ### 4.2 GPIO & Circuit Matrix
 
-| Pico Pin / GPIO | Sensor Node v1.1 (`sensor-node`) | Dial Node v1.2 (`dial-node`) |
-| :--- | :--- | :--- |
-| **Pin 16 / GP12** | Unused (`no_connect`) | `DIAL_PWM`: 1 kHz PWM → `R1` (1kΩ) → `Q1` (PN2222A base); collector sinks `J1` `D-`, `D2` (1N4148) flyback across coil, `R2` (`0Ω_OPT`) from `+3V3` to `J1` `D+` |
-| **Pins 27,26,25,24 / GP21,20,19,18** | Unused (`no_connect`) | `J3` 1×4 header: `STEP_A1` (`GP21`), `STEP_A2` (`GP20`), `STEP_B1` (`GP19`), `STEP_B2` (`GP18`) for `X27.168` / `VID29-05` stepper |
-| **Pin 20 / GP15** | `SENSOR_OUT`: `U2` (LM358 DIP-8) `OUT1` + `R3` (10kΩ pull-up to `+3V3`). `IN1+` (Pin 3) ← `J1` (`SIG`); `IN1-` (Pin 2) ← `R1`/`R2` (`100kΩ`/`10kΩ`) ~0.30 V divider; ch2 tied as unity buffer (`Pin 5→GND`, `Pin 6↔Pin 7`) | Unused (`no_connect`) |
-| **Pin 34 / GP28** | `LED_GPIO` → `R4` (330Ω) → `LED1` (PL9823-F5 / APA106-F5 `DIN`) + `C2` (100 nF) | `LED_GPIO` → `R3` (330Ω) → `LED1` (PL9823-F5 / APA106-F5 `DIN`) + `C1` (100 nF) |
-| **Pin 36 / 3V3_OUT** | `+3V3`: Powers `U2`, `R1`, `R3`, `C1` (100 nF), `LED1`, `C2` | `+3V3`: Powers `R2` (`DIAL_POS` feed), `LED1`, `C1` |
-| **Pin 39 / VSYS** | `D1` (1N5817 Schottky) cathode ← optional `J2` (`+5V_EXT`) | `D1` (1N5817 Schottky) cathode ← optional `J2` (`+5V_EXT`) |
-| **Pins 3,8,13,18,23,28,33,38** | `GND` (plane + `B.Cu` backbone) | `GND` (plane + `B.Cu` backbone) |
+| Pico Pin / GPIO | Sensor Node v2.1 (`sensor-node`) | Moving-Coil Dial v2.1 (`dial-coil`) | Stepper Dial v2.1 (`dial-stepper`) |
+| :--- | :--- | :--- | :--- |
+| **Pin 16 / GP12** | Unused (`no_connect`) | `DIAL_PWM`: 1 kHz PWM → `R1` (1kΩ) → `Q1` (PN2222A base, E-B-C); collector sinks `J1` `D-`, `D2` (1N4148) flyback across coil; `+3V3` → `R2` (100Ω) → `RV1` (50kΩ Bourns `3296W` failsafe rheostat, CW = higher deflection) → `J1` `D+` | Unused (`no_connect`) |
+| **Pin 19 / GP14** | `J4` 1×2 header (`1:GP14`, `2:GND`): optional momentary Wi-Fi Setup Hold Button (`HoldButton`, `setup_btn_pin: 14`) | `J4` 1×2 header (`1:GP14`, `2:GND`): optional momentary Wi-Fi Setup Hold Button | `J4` 1×2 header (`1:GP14`, `2:GND`): optional momentary Wi-Fi Setup Hold Button |
+| **Pins 27,26,25,24 / GP21,20,19,18** | Unused (`no_connect`) | Unused (`no_connect`) | `J3` 1×4 header: `STEP_A1` (`GP21`), `STEP_A2` (`GP20`), `STEP_B1` (`GP19`), `STEP_B2` (`GP18`) for `X27.168` / `VID29-05` stepper, protected by 8× `BAT85` Schottky clamps (`D2–D5` to `GND`, `D6–D9` to `+3V3`) |
+| **Pin 20 / GP15** | `SENSOR_OUT`: `U2` (**LM393** open-collector DIP-8 socket) `OUT1` + `R3` (10kΩ pull-up to `+3V3`) + `R7` (330kΩ hysteresis, ~45 mV band). `J1` (`SIG`) → `R6` (22kΩ pull-down) + `R5` (4.7kΩ series) + `D2`/`D3` (`BAT85` to `GND`, `1N4148` to `+3V3`) → `IN1+` (Pin 3); `IN1-` (Pin 2) ← `R1`/`R2` (`100kΩ`/`10kΩ`) ~0.30 V divider; ch2 locked OFF (`Pin 5→GND`, `Pin 6→+3V3`, `Pin 7` NC) | Unused (`no_connect`) | Unused (`no_connect`) |
+| **Pin 34 / GP28** | `LED_GPIO` → `R4` (330Ω) → `LED1` (**APA106-F5** `DIN`) powered by `LED_VDD` (`VSYS` via `D4` 1N4148 ~4.15 V drop) + `C2` (100 nF) | `LED_GPIO` → `R3` (330Ω) → `LED1` (**APA106-F5** `DIN`) powered by `LED_VDD` (`VSYS` via `D3` 1N4148 ~4.15 V drop) + `C1` (100 nF) | `LED_GPIO` → `R1` (330Ω) → `LED1` (**APA106-F5** `DIN`) powered by `LED_VDD` (`VSYS` via `D10` 1N4148 ~4.15 V drop) + `C1` (100 nF) |
+| **Pin 36 / 3V3_OUT** | `+3V3`: Powers `U2`, `R1`, `R3`, `D3`, `C1` (100 nF) | `+3V3`: Feeds `R2` → `RV1` → `J1` (`DIAL_POS`) | `+3V3`: Feeds `D6–D9` upper stepper clamps |
+| **Pin 39 / VSYS** | `D1` (1N5817 Schottky, `1.1 mm` drill) cathode ← optional `J2` (`+5V_EXT`); `C3` (100 µF bulk cap) + `D4` (1N4148 LED supply drop) | `D1` (1N5817 Schottky, `1.1 mm` drill) cathode ← optional `J2` (`+5V_EXT`); `C2` (100 µF bulk cap) + `D3` (1N4148 LED supply drop) | `D1` (1N5817 Schottky, `1.1 mm` drill) cathode ← optional `J2` (`+5V_EXT`); `C2` (100 µF bulk cap) + `D10` (1N4148 LED supply drop) |
+| **Pins 3,8,13,18,23,28,33,38** | `GND` (`B.Cu` plane outside RF keepout + `B.Cu` backbone) | `GND` (`B.Cu` plane outside RF keepout + `B.Cu` backbone) | `GND` (`B.Cu` plane outside RF keepout + `B.Cu` backbone) |
 
 ### 4.3 3D-Printable Enclosure (`hardware/scripts/generate_enclosure.py`)
 
 - Outputs watertight STLs [dial-enclosure-base.stl](../hardware/enclosure/dial-enclosure-base.stl) and [dial-enclosure-lid.stl](../hardware/enclosure/dial-enclosure-lid.stl) verified via `manifold3d` + `trimesh`.
-- **Dimensions:** `58.4 × 86.4 × 27.2 mm` outer (`54.0 × 82.0 mm` inner cavity, `2.2 mm` walls/floor/lid).
-- **Features:** 4× `4.0 mm` PCB standoffs (`2.7 mm` M3 pilot holes matching `40 × 60 mm` PCB pattern), 4× corner lid pillars (countersunk M3), North micro-USB cutout (`13.0 × 8.5 mm`), South wire exit slot (`14.0 × 6.5 mm` aligned with `J1`/`J2`), and a `5.4 mm` viewing hole centered directly over `LED1` at `(43.5, 33.0)` (exported in installed orientation).
+- **Dimensions:** `94.4 × 80.4 × 35.2 mm` outer (`90.0 × 76.0 mm` inner cavity, `2.2 mm` walls/floor/lid, `33.0 mm` base height clearing both micro-USB overmolds and vertical `J3` DuPont plugs).
+- **Features:** 4× `4.0 mm` PCB standoffs (`2.7 mm` M3 pilot holes matching `71.0 × 53.0 mm` PCB pattern), 4× corner lid pillars (countersunk M3), North micro-USB cutout (`14.0 × 10.5 mm` centered at `X = 36.0`), West wire exit slot (`18.0 × 8.0 mm` aligned with `J1` on both nodes), East wire exit slots (`12.0 × 8.0 mm` for `J2` + `13.0 × 16.5 mm` for `J3`), solid South wall (clear of Pico Wi-Fi antenna), and a `5.4 mm` viewing hole centered directly over `LED1` at `(65.5, 37.0)` (exported in installed orientation).
 
 ---
 
@@ -214,4 +216,3 @@ Both PCBs are generated programmatically by [generate_kicad.py](../hardware/scri
 3. **`pubsub.py` inactive & buggy payload key:** `USE_PUBSUB = False` in `sensor.py`. In [pubsub.py](../pubsub.py#L27), `MESSAGE["data"] = encoded_data` mutates the top-level dict instead of `MESSAGE["messages"][0]["data"]` — fix before ever enabling `USE_PUBSUB`.
 4. **OTA updates `main.py` only:** `FirestoreOTA` replaces only `main.py`. Updates to `sensor.py`, `dial.py`, `firebase.py`, or `lib/pico_wifi_ota/*.mpy` require `just deploy` over USB.
 5. **`local_dev/` mocks are outdated:** [local_dev/boot.py](../local_dev/boot.py) still appends a hardcoded path from an older workspace layout, and `local_dev/machine.py` / `local_dev/network.py` lack mocks for `pico_wifi_ota` (`neopixel`, `socket`/portal AP) and `PWM.deinit()`.
-6. **PCB silkscreen vs. board title version mismatch:** [generate_kicad.py](../hardware/scripts/generate_kicad.py#L1603-L1663) labels the PCB headers `v1.1` (`sensor-node`) and `v1.2` (`dial-node`) while the `F.SilkS` text still prints `SENSOR NODE v1.0` / `DIAL NODE v1.0`.

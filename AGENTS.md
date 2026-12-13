@@ -4,11 +4,11 @@ A **Raspberry Pi Pico 2 W (MicroPython)** two-node wind-speed telemetry and disp
 
 ## Project Summary
 
-- **Sensor Node (`mode: "sensor"`):** Reads a passive magnet/coil cup anemometer (low-voltage AC sine wave) conditioned by an **LM358** voltage comparator (~0.30 V threshold) into 0–3.3 V pulses on **GP15**. Core 1 (`sensor.sensor_loop`) samples every 20 ms via `FrequencyCounter` + 8 s `MovingAverage`; Core 0 (`sensor.main_loop`) publishes smoothed readings every 8 s to **Firebase Realtime Database** using Google Service Account **RS256 JWT** auth (`jwt_auth.py` + custom C module `fastrsa`).
-- **Dial Node (`mode: "dial"` or `"dial_stepper"`):** Polls Firebase RTDB every 5 s (`dial.main_loop`), multiplies `wind_speed` by `scale_factor` (default `2.5`), clamps to `[0, max_ws]` (`100`), and drives either:
-  - **Moving-coil analog dial (`"dial"`):** 1 kHz PWM on **GP12** through a **PN2222A** NPN driver + **1N4148** flyback diode (`MAX_DUTY_CYCLE = 1800` / `65535`).
-  - **Gauge stepper (`"dial_stepper"`):** Non-blocking `X27Stepper` (`X27.168` / `VID29-05`, 810 steps / 270°) on **GP21, GP20, GP19, GP18** (`J3`).
-- **Shared Platform (`../pico-wifi-ota`):** Sibling repository (editable dev dependency in `pyproject.toml`) compiled to `.mpy` and staged into `lib/` + `boot.py`. Provides `WifiManager` (multi-network STA + captive portal AP at `192.168.4.1`), `FirestoreOTA` (`deviceFirmware/{device_token}`) + `boot.py` rollback guard (`confirm_boot()`), `StatusLED` (onboard LED + 5 mm addressable RGB LED on **GP28**), and optional `HoldButton`.
+- **Sensor Node (`mode: "sensor"`, PCB `sensor-node`):** Reads a passive magnet/coil cup anemometer (low-voltage AC sine wave) conditioned by a protected **LM393** open-collector comparator (`~0.30 V` threshold with `~45 mV` hysteresis, `4.7 kΩ` series resistor, `22 kΩ` pull-down, `BAT85`/`1N4148` clamps) into 0–3.3 V pulses on **GP15**. Core 1 (`sensor.sensor_loop`) samples every 20 ms via `FrequencyCounter` + 8 s `MovingAverage`; Core 0 (`sensor.main_loop`) publishes smoothed readings every 8 s to **Firebase Realtime Database** using Google Service Account **RS256 JWT** auth (`jwt_auth.py` + custom C module `fastrsa`).
+- **Dial Nodes (`mode: "dial"` → `dial-coil` PCB, `mode: "dial_stepper"` → `dial-stepper` PCB):** Dedicated same-form-factor (`80.0 × 62.0 mm`) boards polling Firebase RTDB every 5 s (`dial.main_loop`), multiplying `wind_speed` by `scale_factor` (default `2.5`), clamping to `[0, max_ws]` (`100`), and driving either:
+  - **Moving-coil analog dial (`dial-coil` / `"dial"`):** 1 kHz PWM on **GP12** through a **PN2222A** NPN driver + **1N4148** flyback diode (`D2`), plus `R2` (`100 Ω`) + **50 kΩ** Bourns `3296W` trimpot (`RV1`) for coarse full-scale matching across arbitrary vintage meters before software PWM calibration (`MAX_DUTY_CYCLE = 1800` / `65535`).
+  - **Gauge stepper (`dial-stepper` / `"dial_stepper"`):** Non-blocking `X27Stepper` (`X27.168` / `VID29-05`, 810 steps / 270°) on **GP21, GP20, GP19, GP18** (`J3`), protected by **8× BAT85** Schottky clamp diodes (`D2–D9`).
+- **Shared Platform (`../pico-wifi-ota`):** Sibling repository (editable dev dependency in `pyproject.toml`) compiled to `.mpy` and staged into `lib/` + `boot.py`. Provides `WifiManager` (multi-network STA + captive portal AP at `192.168.4.1`), `FirestoreOTA` (`deviceFirmware/{device_token}`) + `boot.py` rollback guard (`confirm_boot()`), `StatusLED` (onboard LED + 5 mm **APA106-F5** addressable RGB LED on **GP28**, powered from `VSYS` via `1N4148` drop diode), and optional `HoldButton` (wired to 2-pin header `J4` on **GP14** across all three v2.1 PCBs).
 
 ## Where to Read Next (On-Demand Docs)
 
@@ -23,7 +23,7 @@ A **Raspberry Pi Pico 2 W (MicroPython)** two-node wind-speed telemetry and disp
 - **Staged build outputs (gitignored, built from `../pico-wifi-ota` via `just build`):** `boot.py`, `lib/pico_wifi_ota/*.mpy`.
 - **On-device config & secrets (gitignored, never commit or paste values):** `secrets.py`, `wifi.json` (template: `wifi.example.json`), `settings.json` (template: `settings.example.json`).
 - **Hardware & enclosure generators:**
-  - `hardware/scripts/generate_kicad.py` → `hardware/kicad/{sensor-node,dial-node}/`, `hardware/kicad/BOM.md`, `hardware/pico-anemometer-kicad8.zip`.
+  - `hardware/scripts/generate_kicad.py` → `hardware/kicad/{sensor-node,dial-coil,dial-stepper}/`, `hardware/kicad/BOM.md`, `hardware/sensor-node.zip`, `hardware/dial-coil.zip`, `hardware/dial-stepper.zip`, `hardware/pico-anemometer-kicad8.zip`.
   - `hardware/scripts/generate_enclosure.py` → `hardware/enclosure/dial-enclosure-{base,lid}.stl`.
 - **Host helper scripts:** `scripts/mbedtls_key_extractor.py` (active — extracts `RSA_{N,E,D,P,Q}_HEX` for `fastrsa`); `scripts/parse_gcp_key.py` and `scripts/rsa_py_key_extractor.py` (legacy).
 - **Legacy / standalone scripts (NOT deployed by `just deploy`):** `czc_wifi.py` (superseded by `pico_wifi_ota.WifiManager`), `dial_test.py` (PWM calibration sweep), `sinewave_generator.py` (simulation helper), `local_dev/` (early Linux mocks predating `pico-wifi-ota`).
