@@ -1,6 +1,6 @@
 # Pico Anemometer — Hardware BOM & Fabrication Guide (v2.1)
 
-All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **70.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 61.0 × 53.0 mm pattern).
+All three boards (**Sensor Node**, **Moving-Coil Dial**, and **Stepper Dial**) share the exact same **62.0 mm × 62.0 mm**, 2-layer **1.6 mm FR-4** PCB form factor with **100% Through-Hole (THT)** components for easy hand-soldering, designed to JLCPCB's standard 2-layer rules (minimum trace 0.35 mm, clearance 0.22 mm, solid bottom GND plane with an explicit **RF Antenna Keepout** under the Pico 2 W antenna, and 4× M3 mounting holes on a 53.0 × 53.0 mm pattern).
 
 All components sit in left/right wings outside the Raspberry Pi Pico 2 W footprint so IC sockets, trimpots, upright capacitors, and probe points remain unobstructed — and every board fits the identical 3D-printed enclosure.
 

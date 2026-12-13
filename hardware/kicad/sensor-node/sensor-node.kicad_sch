@@ -9,7 +9,7 @@
     (date "2026-12-13")
     (rev "2.1")
     (comment 1 "Raspberry Pi Pico 2 W Anemometer Project")
-    (comment 2 "Through-Hole (THT) — 70x62mm Full-Access Layout + RF Keepout")
+    (comment 2 "Through-Hole (THT) — 62x62mm Full-Access Layout + RF Keepout")
   )
   (lib_symbols
     (symbol "Custom:RaspberryPi_Pico_2W"

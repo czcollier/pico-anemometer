@@ -9,7 +9,7 @@
     (date "2026-12-13")
     (rev "2.1")
     (comment 1 "Raspberry Pi Pico 2 W Anemometer Project")
-    (comment 2 "Through-Hole (THT) — 70x62mm Full-Access Layout + RF Keepout")
+    (comment 2 "Through-Hole (THT) — 62x62mm Full-Access Layout + RF Keepout")
   )
   (lib_symbols
     (symbol "Custom:RaspberryPi_Pico_2W"
@@ -856,7 +856,7 @@
     (pin "1" (uuid "20c4fa25-4ec2-55d1-94c8-d896f54c0404"))
     (instances (project "dial-stepper" (path "/a7c9f996-331f-504e-9782-42d544381021" (reference "#PWR016") (unit 1))))
   )
-  (text "STEPPER DIAL v2.1 NOTES:\n- Full-access 70x62mm layout (same footprint as Sensor & Moving-Coil Dial).\n- Stepper dial (J3): GP21..18 protected by 8x BAT85 Schottky clamps (D2-D9).\n- LED1 is APA106-F5 (1:DIN,2:VDD,3:GND,4:DOUT) fed via D10 (1N4148) drop (~4.15V).\n- D1 (1N5817) + C2 (100uF) isolate/decouple ext 5V (J2); J4 (GP14) = optional setup btn." (exclude_from_sim no) (at 33.0 165.0 0) (effects (font (size 1.27 1.27)) (justify left top)) (uuid "034f384c-be36-506a-807d-76c3e1b159a1"))
+  (text "STEPPER DIAL v2.1 NOTES:\n- Full-access 62x62mm layout (same footprint as Sensor & Moving-Coil Dial).\n- Stepper dial (J3): GP21..18 protected by 8x BAT85 Schottky clamps (D2-D9).\n- LED1 is APA106-F5 (1:DIN,2:VDD,3:GND,4:DOUT) fed via D10 (1N4148) drop (~4.15V).\n- D1 (1N5817) + C2 (100uF) isolate/decouple ext 5V (J2); J4 (GP14) = optional setup btn." (exclude_from_sim no) (at 33.0 165.0 0) (effects (font (size 1.27 1.27)) (justify left top)) (uuid "034f384c-be36-506a-807d-76c3e1b159a1"))
   (sheet_instances
     (path "/" (page "1"))
   )
