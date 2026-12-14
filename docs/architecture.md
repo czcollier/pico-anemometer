@@ -113,12 +113,13 @@ CONTROL PLANE (All Three Nodes — via ../pico-wifi-ota)
 
 ### 2.5 Authentication, Cloud Backends & Status LED
 
-- **Authentication (`firebase.py`, `jwt_auth.py`, `ntp.py`):**
+- **Authentication (`firebase.py`, `jwt_auth.py`, `ntp.py`, `fastrsa`):**
+  - Used identically by both Sensor and Dial nodes (`sensor.py` and `dial.py`).
   - `google_jwt_authenticate()` requires NTP clock sync (`ntp.sync_clock_to_ntp(20)`, `NTP_FAILURE_LENIENT = False`) before signing JWTs (`iat` / `exp`).
-  - `jwt_auth.py` constructs an RS256 JWT using preallocated `JWT_PAYLOAD` and `JWT_HEADER`, signs with `fastrsa.sign(signing_input, n_bytes, e_bytes, d_bytes, p_bytes, q_bytes)`, and POSTs an OAuth2 JWT bearer grant to `secrets.GCP_TOKEN_URI`, storing `"Bearer <access_token>"` in preallocated `AUTH_HEADERS`.
+  - `jwt_auth.py` constructs an RS256 JWT using preallocated `JWT_PAYLOAD` and `JWT_HEADER`, signs with `fastrsa.sign(signing_input, n_bytes, e_bytes, d_bytes, p_bytes, q_bytes)` (6 buffer-protocol args; mbedTLS SHA-256 + `mbedtls_rsa_rsassa_pkcs1_v15_sign` implemented in [`fastrsa.c`](../../micropython-fastrsa/modules/fastrsa/fastrsa.c) from [`micropython-fastrsa`](https://github.com/czcollier/micropython-fastrsa)), and POSTs an OAuth2 JWT bearer grant to `secrets.GCP_TOKEN_URI`, storing `"Bearer <access_token>"` in preallocated `AUTH_HEADERS`.
 - **Two Separate Firebase Services:**
   1. **Firebase Realtime Database (`firebase.py`):** Telemetry store at `https://<FIREBASE_DB_NAME>.firebaseio.com/<FIREBASE_DATA_PATH>`. Reuses preallocated `FB_MESSAGE` (`wind_speed`, `timestamp`, `source`) to avoid heap churn.
-  2. **Cloud Firestore (`pico_wifi_ota.FirestoreOTA`):** OTA firmware distribution at `https://firestore.googleapis.com/v1/projects/<firebase_project_id>/databases/(default)/documents/deviceFirmware/<device_token>`. Downloads `main.py` code, verifies SHA-256 and `compile()` syntax, writes `ota_pending` + `main.bak.py`, swaps `main.py`, and reboots.
+  2. **Cloud Firestore (`pico_wifi_ota.FirestoreOTA`):** OTA firmware distribution via [`pico-wifi-ota`](https://github.com/czcollier/pico-wifi-ota) ([`AGENTS.md`](../../pico-wifi-ota/AGENTS.md) · [`README.md`](../../pico-wifi-ota/README.md)) at `https://firestore.googleapis.com/v1/projects/<firebase_project_id>/databases/(default)/documents/deviceFirmware/<device_token>`. Downloads `main.py` code, verifies SHA-256 and `compile()` syntax, writes `ota_pending` + `main.bak.py`, swaps `main.py`, and reboots.
 - **RGB Status LED Legend (`StatusLED` on `GP28` + Onboard LED):**
   - **Booting:** Cool White / Blue — slow flash (`400 ms`, 3×)
   - **OTA Update in Progress:** Cyan — solid ON (highest runtime priority)
@@ -133,6 +134,8 @@ CONTROL PLANE (All Three Nodes — via ../pico-wifi-ota)
 ## 3. Configuration & Secrets Contracts
 
 ### 3.1 `settings.json` (Template: [settings.example.json](../settings.example.json))
+
+Owned by `pico-anemometer` and deployed over USB via `just deploy` (not editable through the `pico-wifi-ota` captive portal):
 
 | Key | Default | Description |
 | :--- | :--- | :--- |
@@ -152,6 +155,8 @@ CONTROL PLANE (All Three Nodes — via ../pico-wifi-ota)
 
 ### 3.2 `wifi.json` (Template: [wifi.example.json](../wifi.example.json))
 
+Owned by [`pico-wifi-ota`](../../pico-wifi-ota/README.md#configuration-wifijson) and editable via the `192.168.4.1` captive portal on both sensor and dial nodes (as well as optional USB deploy via `just deploy`):
+
 - `networks`: List of `{ "ssid": "...", "password": "..." }` entries (also editable through the captive portal).
 - `firebase_project_id`: GCP/Firebase project ID used by `FirestoreOTA`.
 - `device_token`: Document ID under `deviceFirmware/{device_token}` (values containing `"PASTE_"` disable OTA polling).
@@ -159,10 +164,10 @@ CONTROL PLANE (All Three Nodes — via ../pico-wifi-ota)
 
 ### 3.3 `secrets.py` (Gitignored — Never Commit or Log)
 
-Required module constants consumed by `firebase.py` and `jwt_auth.py`:
+Owned by `pico-anemometer` and deployed over USB via `just deploy` (not exposed in the `pico-wifi-ota` portal). Required module constants consumed by `firebase.py` and `jwt_auth.py`:
 - `FIREBASE_DB_NAME`, `FIREBASE_DATA_PATH`, `SENSOR_ID`
 - `GCP_CLIENT_EMAIL`, `GCP_TOKEN_URI`, `GCP_SCOPE`
-- `RSA_N_HEX`, `RSA_E_HEX`, `RSA_D_HEX`, `RSA_P_HEX`, `RSA_Q_HEX` (generated from a GCP service account JSON key using `uv run python scripts/mbedtls_key_extractor.py <service-account.json>`)
+- `RSA_N_HEX`, `RSA_E_HEX`, `RSA_D_HEX`, `RSA_P_HEX`, `RSA_Q_HEX` (generated from a GCP service account JSON key using `uv run --with pycryptodome python scripts/mbedtls_key_extractor.py <service-account.json>`)
 
 ---
 
@@ -199,13 +204,13 @@ All three PCBs (`sensor-node`, `dial-coil`, `dial-stepper`) are generated progra
 
 ## 5. Build, Development & Deployment Workflow
 
-- **Python / Dependency Tooling ([pyproject.toml](../pyproject.toml)):** Uses `uv` with dev dependencies `pico-wifi-ota` (editable path `../pico-wifi-ota`), `mpremote>=1.23.0`, and `micropython-rp2-stubs>=1.23.0`.
+- **Python / Dependency Tooling ([pyproject.toml](../pyproject.toml)):** Uses `uv` with dev dependencies `pico-wifi-ota` (editable path [`../../pico-wifi-ota`](../../pico-wifi-ota)), `mpremote>=1.23.0`, and `micropython-rp2-stubs>=1.23.0`.
 - **Task Runner ([justfile](../justfile)):**
-  - `just build`: Runs `uv run pico-wifi-ota stage .` to compile `../pico-wifi-ota` modules into `lib/pico_wifi_ota/*.mpy` and stage `boot.py`. (Also wired as the default VS Code build task in `.vscode/tasks.json`.)
+  - `just build`: Runs `uv run pico-wifi-ota stage .` to compile `../../pico-wifi-ota` modules (`mpy-cross -O2`) into `lib/pico_wifi_ota/*.mpy` and stage plain-Python `boot.py` (see [`../../pico-wifi-ota/AGENTS.md`](../../pico-wifi-ota/AGENTS.md) and [`../../pico-wifi-ota/README.md`](../../pico-wifi-ota/README.md); keep `mpy-cross` in `.venv` ABI-compatible with the MicroPython firmware flashed on the Pico 2 W). (Also wired as the default VS Code build task in `.vscode/tasks.json`.)
   - `just deploy`: Builds, copies all existing runtime `.py` files + `lib/` + optional `wifi.json`/`settings.json` to the Pico via `uv run mpremote`, and resets the board.
   - `just repl`: Opens `uv run mpremote repl`.
   - `just clean`: Removes staged `lib/` and `boot.py`.
-- **Custom MicroPython Firmware Requirement:** Target Pico 2 W boards must run a MicroPython UF2 compiled for `RPI_PICO2_W` that includes the custom `fastrsa` C user module (wrapping mbedTLS RSA PKCS#1 v1.5 signing).
+- **Custom MicroPython Firmware Requirement (`fastrsa`):** Target Pico 2 W boards must run a MicroPython UF2 compiled for `BOARD=RPI_PICO2_W` that includes the custom `fastrsa` C user module ([`../../micropython-fastrsa`](../../micropython-fastrsa) · [`https://github.com/czcollier/micropython-fastrsa`](https://github.com/czcollier/micropython-fastrsa), wrapping mbedTLS RSA PKCS#1 v1.5 signing; see [MicroPython C User Modules docs](https://docs.micropython.org/en/latest/develop/cmodules.html)). Rebuild from [`../../micropython/ports/rp2`](../../micropython/ports/rp2) (branch `fastrsa`) via `make BOARD=RPI_PICO2_W USER_C_MODULES=../../../micropython-fastrsa/modules/fastrsa/micropython.cmake` (producing `build-RPI_PICO2_W/firmware.uf2`).
 
 ---
 
